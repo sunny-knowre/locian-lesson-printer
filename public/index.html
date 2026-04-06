@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesson Printer</title>
+<script src="https://classic-sinod-dev.knowreapi.com/classic-sinod.js"></script>
+<link rel="stylesheet" href="https://classic-sinod-dev.knowreapi.com/sinod.css">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=DM+Sans:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #f5f6f8;
+    --surface:  #ffffff;
+    --surface2: #f0f1f3;
+    --border:   #d8dae0;
+    --text:     #1a1c22;
+    --muted:    #8a909f;
+    --accent:   #4f8ef7;
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-sans: 'DM Sans', sans-serif;
+  }
+
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 13px; }
+
+  #app { display: grid; grid-template-columns: 320px 1fr; grid-template-rows: 48px 1fr; height: 100vh; }
+
+  /* ── Top bar ── */
+  #topbar {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; gap: 14px;
+    padding: 0 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  #topbar h1 { font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: .06em; color: var(--accent); }
+  #topbar input[type="number"] {
+    width: 80px; background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    font-family: var(--font-mono); font-size: 12px; padding: 4px 8px; border-radius: 4px; outline: none;
+  }
+  #topbar input[type="number"]:focus { border-color: var(--accent); }
+  #btn-load {
+    padding: 5px 10px; border-radius: 4px; border: 1px solid var(--border); cursor: pointer;
+    background: var(--surface2); color: var(--text); font-family: var(--font-mono); font-size: 11px;
+  }
+  #btn-load:hover { border-color: var(--accent); color: var(--accent); }
+  #btn-print-all {
+    padding: 5px 10px; border-radius: 4px; border: none; cursor: pointer;
+    background: var(--accent); color: #fff; font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+  }
+  #btn-print-all:disabled { opacity: .3; cursor: default; }
+  #btn-print-all:not(:disabled):hover { opacity: .85; }
+
+  /* ── Tree panel ── */
+  #tree-panel { background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; padding: 12px 0; }
+
+  .chap-header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 16px 4px;
+    font-size: 12px; font-weight: 700; color: var(--text);
+    letter-spacing: .03em; text-transform: uppercase;
+    border-top: 1px solid var(--border);
+    margin-top: 4px;
+  }
+  .chap-header:first-child { border-top: none; margin-top: 0; }
+  .chap-header .chap-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .less-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 12px 5px 24px; cursor: pointer; user-select: none;
+    font-size: 12px; color: var(--muted);
+    border-left: 3px solid transparent;
+    transition: color .1s, border-color .1s, background .1s;
+  }
+  .less-row:hover { color: var(--text); background: var(--surface2); }
+  .less-row.active { color: var(--text); border-left-color: var(--accent); background: var(--surface2); }
+  .less-row .less-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ── Main panel ── */
+  #main-panel { display: flex; flex-direction: column; overflow: hidden; }
+
+  #main-header {
+    padding: 14px 20px 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+    flex-shrink: 0;
+  }
+  #main-header .lesson-title { font-weight: 500; font-size: 14px; }
+  #main-header .lesson-subtitle { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  #btn-print {
+    margin-left: auto;
+    padding: 6px 16px; border-radius: 4px; cursor: pointer;
+    background: var(--accent); border: none;
+    color: #fff; font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    letter-spacing: .05em; transition: opacity .15s; flex-shrink: 0;
+  }
+  #btn-print:disabled { opacity: .3; cursor: default; }
+  #btn-print:not(:disabled):hover { opacity: .85; }
+
+  #main-body { flex: 1; overflow-y: auto; padding: 32px 40px; }
+
+  /* ── Preview problem layout — each column locked to 596px sinod width ── */
+  #preview-content {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  .col {
+    width: 618px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .problem-card {
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  /* breadcrumb header */
+  .problem-header {
+    display: flex; align-items: baseline;
+    padding: 6px 10px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    font-size: 10px;
+    line-height: 1.3;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    gap: 0;
+  }
+  .problem-header .crumb-group  { font-weight: 700; color: var(--text); white-space: nowrap; flex-shrink: 0; }
+  .problem-header .crumb-sep    { color: var(--muted); margin: 0 4px; white-space: nowrap; flex-shrink: 0; }
+  .problem-header .crumb-pattern {
+    font-weight: 500; color: #444;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    min-width: 0; flex-shrink: 1;
+  }
+  .problem-header .crumb-unit   {
+    margin-left: auto;
+    padding-left: 8px;
+    font-family: var(--font-mono); font-weight: 700;
+    color: var(--accent); white-space: nowrap; flex-shrink: 0;
+  }
+
+  .problem-body { padding: 10px; }
+
+  .problem-solution {
+    border-top: 1px dashed #ddd;
+    padding-top: 8px;
+    margin-top: 8px;
+  }
+
+  /* Sinod container: matches locian-client container-for-sinod */
+  .sinod-container {
+    display: block;
+    width: 100%;
+    min-height: 20px;
+    font-family: "Symbola Brackets", "Nanum Barun Gothic Symbols", 'KaTeX_Main',
+                 "Nanum Barun Gothic", "Times New Roman", Symbola;
+    font-size: 20px;
+    line-height: normal;
+    margin: 0;
+    text-size-adjust: none;
+    -webkit-text-size-adjust: none;
+  }
+  .problem-solution .sinod-container { line-height: 25px; }
+
+  .empty-state {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; gap: 8px; color: var(--muted); font-size: 12px;
+  }
+  .empty-state .icon { font-size: 28px; opacity: .3; }
+
+  .shimmer {
+    background: linear-gradient(90deg, var(--surface2) 25%, var(--border) 50%, var(--surface2) 75%);
+    background-size: 200% 100%; animation: shimmer 1s infinite;
+    border-radius: 3px; height: 12px;
+  }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .loading-row { padding: 8px 28px; }
+  .loading-row .shimmer { width: 60%; margin-bottom: 4px; }
+  .loading-row .shimmer.s2 { width: 40%; height: 9px; opacity: .5; }
+
+  .error-msg { color: #c0392b; font-size: 12px; padding: 8px; }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="topbar">
+    <h1>LESSON PRINTER</h1>
+    <input id="curr-input" type="number" placeholder="T_NO" min="1">
+    <button id="btn-load">load</button>
+    <button id="btn-print-all" disabled>⎙ Print All</button>
+  </div>
+
+  <div id="tree-panel">
+    <div id="tree-body">
+      <div class="empty-state"><div class="icon">⌘</div><div>Enter a T_NO and load</div></div>
+    </div>
+  </div>
+
+  <div id="main-panel">
+    <div id="main-header">
+      <div>
+        <div class="lesson-title" id="lesson-title">No lesson selected</div>
+        <div class="lesson-subtitle" id="lesson-subtitle">Pick a lesson from the tree</div>
+      </div>
+      <button id="btn-print" disabled>⎙ Print</button>
+    </div>
+    <div id="main-body">
+      <div class="empty-state"><div class="icon">📄</div><div>Select a lesson to preview</div></div>
+    </div>
+  </div>
+
+</div>
+<script>
+let curriculum = null;
+let currentLesson = null;
+
+const treeBody    = document.getElementById('tree-body');
+const lessonTitle = document.getElementById('lesson-title');
+const lessonSub   = document.getElementById('lesson-subtitle');
+const btnPrint    = document.getElementById('btn-print');
+const mainBody    = document.getElementById('main-body');
+
+document.getElementById('btn-load').addEventListener('click', loadCurriculum);
+document.getElementById('curr-input').addEventListener('keydown', e => { if (e.key === 'Enter') loadCurriculum(); });
+
+async function loadCurriculum() {
+  const t_no = Number(document.getElementById('curr-input').value);
+  if (!t_no) return;
+
+  curriculum = null; currentLesson = null;
+  btnPrint.disabled = true;
+  document.getElementById('btn-print-all').disabled = true;
+  lessonTitle.textContent = 'No lesson selected';
+  lessonSub.textContent = 'Pick a lesson from the tree';
+  mainBody.innerHTML = '<div class="empty-state"><div class="icon">📄</div><div>Select a lesson to preview</div></div>';
+
+  const shimmer = n => '<div class="loading-row"><div class="shimmer"></div><div class="shimmer s2"></div></div>'.repeat(n);
+  treeBody.innerHTML = shimmer(6);
+
+  try {
+    curriculum = await apiFetch(`/api/curriculum?t_no=${t_no}`);
+    if (!curriculum.length) {
+      treeBody.innerHTML = '<div style="padding:16px;color:var(--muted);font-size:12px">No chapters found</div>';
+      return;
+    }
+    history.replaceState(null, '', `?t_no=${t_no}`);
+    document.getElementById('btn-print-all').disabled = false;
+    renderTree();
+  } catch (err) {
+    treeBody.innerHTML = `<div style="padding:16px;color:#f76b6b;font-size:12px">${esc(err.message)}</div>`;
+  }
+}
+
+function renderTree() {
+  treeBody.innerHTML = '';
+  for (const ch of curriculum) {
+    const header = document.createElement('div');
+    header.className = 'chap-header';
+    header.innerHTML = `<span class="chap-name" title="${esc(ch.name)}">${ch.seq}. ${esc(ch.name)}</span>`;
+    treeBody.appendChild(header);
+
+    for (const ls of ch.lessons) {
+      const row = document.createElement('div');
+      row.className = 'less-row';
+      row.dataset.lessonNo = ls.no;
+      row.innerHTML = `<span class="less-name" title="${esc(ls.name)}">${ls.seq}) ${esc(ls.name)}</span>`;
+      row.addEventListener('click', () => selectLesson(ls, row));
+      treeBody.appendChild(row);
+    }
+  }
+}
+
+async function selectLesson(ls, rowEl) {
+  document.querySelectorAll('.less-row.active').forEach(el => el.classList.remove('active'));
+  rowEl.classList.add('active');
+  currentLesson = ls;
+  lessonTitle.textContent = ls.name;
+  lessonSub.textContent = `Lesson #${ls.no}`;
+  btnPrint.disabled = false;
+
+  // Show loading shimmer in main body
+  const shimmer = n => '<div class="loading-row"><div class="shimmer"></div><div class="shimmer s2"></div></div>'.repeat(n);
+  mainBody.innerHTML = shimmer(4);
+
+  try {
+    const data = await apiFetch(`/api/lesson-problems/${ls.no}`);
+    renderPreview(data);
+  } catch (err) {
+    mainBody.innerHTML = `<div class="error-msg">Failed to load: ${esc(err.message)}</div>`;
+  }
+}
+
+function renderPreview(data) {
+  if (!data.length) {
+    mainBody.innerHTML = '<div class="empty-state"><div class="icon">📄</div><div>No problems found for this lesson.</div></div>';
+    return;
+  }
+
+  mainBody.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.id = 'preview-content';
+
+  const cards = [];
+  for (const group of data) {
+    for (const pattern of group.patterns) {
+      for (const problem of pattern.problems) {
+        cards.push(buildCard(group, pattern, problem));
+      }
+    }
+  }
+
+  const mid = Math.ceil(cards.length / 2);
+  const colL = document.createElement('div');
+  colL.className = 'col';
+  const colR = document.createElement('div');
+  colR.className = 'col';
+  cards.slice(0, mid).forEach(c => colL.appendChild(c));
+  cards.slice(mid).forEach(c => colR.appendChild(c));
+  wrap.appendChild(colL);
+  wrap.appendChild(colR);
+
+  mainBody.appendChild(wrap);
+}
+
+function buildCard(group, pattern, problem) {
+  const card = document.createElement('div');
+  card.className = 'problem-card';
+
+  const header = document.createElement('div');
+  header.className = 'problem-header';
+  header.innerHTML =
+    `<span class="crumb-group">${group.seq}. ${esc(group.name)}</span>` +
+    `<span class="crumb-sep">›</span>` +
+    `<span class="crumb-pattern">${pattern.seq}. ${esc(pattern.name)}</span>` +
+    `<span class="crumb-unit">Unit ${problem.unitId} · ${problem.problemId}</span>`;
+  card.appendChild(header);
+
+  const body = document.createElement('div');
+  body.className = 'problem-body';
+
+  if (problem.question) {
+    const qContainer = document.createElement('div');
+    qContainer.className = 'sinod-container container-for-sinod';
+    body.appendChild(qContainer);
+    renderSinod(problem.question, qContainer);
+  }
+
+  if (problem.solution) {
+    const sSection = document.createElement('div');
+    sSection.className = 'problem-solution';
+    const sContainer = document.createElement('div');
+    sContainer.className = 'sinod-container container-for-sinod';
+    sSection.appendChild(sContainer);
+    body.appendChild(sSection);
+    renderSinod(problem.solution, sContainer);
+  }
+
+  card.appendChild(body);
+  return card;
+}
+
+function renderSinod(jsonStr, container) {
+  try {
+    const obj = JSON.parse(jsonStr);
+    const instance = new sinod.instance(obj);
+    instance.render(container);
+  } catch (err) {
+    container.innerHTML = `<span class="error-msg">[render error: ${esc(err.message)}]</span>`;
+  }
+}
+
+btnPrint.addEventListener('click', () => {
+  if (!currentLesson) return;
+  window.open(`/print.html?lessonId=${currentLesson.no}&lessonName=${encodeURIComponent(currentLesson.name)}`, '_blank');
+});
+
+document.getElementById('btn-print-all').addEventListener('click', () => {
+  const t_no = document.getElementById('curr-input').value;
+  if (!t_no) return;
+  window.open(`/print.html?t_no=${t_no}`, '_blank');
+});
+
+const initTno = new URLSearchParams(location.search).get('t_no');
+if (initTno) {
+  document.getElementById('curr-input').value = initTno;
+  loadCurriculum();
+}
+
+async function apiFetch(url) {
+  const res = await fetch(url);
+  if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.error || `HTTP ${res.status}`); }
+  return res.json();
+}
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>
