@@ -30,26 +30,27 @@
     background: #4f8ef7; color: #fff; font-size: 12px; font-weight: 600;
   }
   #btn-print:hover { background: #3a7de8; }
+  #btn-download {
+    padding: 6px 18px; border-radius: 4px; border: 1px solid #ccc; cursor: pointer;
+    background: #fff; color: #333; font-size: 12px; font-weight: 600;
+  }
+  #btn-download:hover { border-color: #4f8ef7; color: #4f8ef7; }
+  #btn-download:disabled { opacity: .4; cursor: default; }
   #status { font-size: 12px; color: #888; }
+
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
 
   @media print {
     #controls { display: none; }
     body { padding: 0; }
   }
 
-  /* ── Two-column layout — each column locked to 596px sinod width ── */
-  #content {
-    display: flex;
-    gap: 16px;
-    align-items: flex-start;
-  }
-  .col {
-    width: 618px;
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
+  /* ── Single column, locked to 618px so sinod = 596px exactly ── */
+  #content { width: 618px; }
+  .lesson-cols { width: 618px; }
 
   /* ── Problem card ── */
   .problem-card {
@@ -58,6 +59,7 @@
     overflow: hidden;
     page-break-inside: avoid;
     break-inside: avoid;
+    margin-bottom: 12px;
   }
 
   /* breadcrumb: Group › Pattern · Unit 1234 */
@@ -72,34 +74,22 @@
     overflow: hidden;
   }
   .problem-header .crumb-group {
-    font-weight: 700;
-    color: #111;
-    white-space: nowrap;
-    flex-shrink: 0;
+    font-weight: 700; color: #111;
+    white-space: nowrap; flex-shrink: 0;
   }
   .problem-header .crumb-sep {
-    color: #bbb;
-    margin: 0 4px;
-    white-space: nowrap;
-    flex-shrink: 0;
+    color: #bbb; margin: 0 4px;
+    white-space: nowrap; flex-shrink: 0;
   }
   .problem-header .crumb-pattern {
-    font-weight: 500;
-    color: #444;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 0;
-    flex-shrink: 1;
+    font-weight: 500; color: #444;
+    white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; min-width: 0; flex-shrink: 1;
   }
   .problem-header .crumb-unit {
-    margin-left: auto;
-    padding-left: 8px;
-    font-family: monospace;
-    font-weight: 700;
-    color: #4f8ef7;
-    white-space: nowrap;
-    flex-shrink: 0;
+    margin-left: auto; padding-left: 8px;
+    font-family: monospace; font-weight: 700; color: #4f8ef7;
+    white-space: nowrap; flex-shrink: 0;
   }
 
   /* question / solution blocks */
@@ -126,8 +116,8 @@
   }
   .problem-solution .sinod-container { line-height: 25px; }
 
-  /* ── Lesson section header (print-all mode) ── */
-  .lesson-section { margin-bottom: 32px; }
+  /* ── Lesson section header ── */
+  .lesson-section { margin-bottom: 32px; page-break-after: always; break-after: page; }
   .lesson-section-header {
     display: flex; align-items: baseline; gap: 6px;
     padding: 10px 0 8px;
@@ -138,7 +128,9 @@
   .lesson-section-header .ls-chap { color: #111; }
   .lesson-section-header .ls-sep  { color: #bbb; font-weight: 400; }
   .lesson-section-header .ls-less { color: #444; font-weight: 500; }
-  .lesson-cols { display: flex; gap: 16px; align-items: flex-start; }
+
+  /* ── Solution visibility ── */
+  body.hide-solution .problem-solution { display: none; }
 
   /* ── Error / loading states ── */
   .error-msg { color: #c0392b; font-size: 12px; padding: 8px; }
@@ -150,6 +142,7 @@
 <div id="controls">
   <h1 id="page-title">Loading…</h1>
   <span id="status"></span>
+  <button id="btn-download" disabled>↓ Download HTML</button>
   <button id="btn-print" onclick="window.print()">⎙ Print</button>
 </div>
 
@@ -161,6 +154,11 @@
 const params   = new URLSearchParams(location.search);
 const lessonId = params.get('lessonId');
 const tNo      = params.get('t_no');
+
+if (params.get('solution') === '0') document.body.classList.add('hide-solution');
+
+// Stored for TOC generation
+let _curriculum = null;
 
 if (lessonId) {
   const lessonName = params.get('lessonName') || `Lesson #${lessonId}`;
@@ -190,12 +188,12 @@ async function loadSingleLesson() {
   content.innerHTML = '';
   const count = renderLessonProblems(content, data);
   status.textContent = `${count} problem${count !== 1 ? 's' : ''}`;
+  document.getElementById('btn-download').disabled = false;
 }
 
 async function loadAllLessons() {
   const content = document.getElementById('content');
   const status  = document.getElementById('status');
-  content.style.display = 'block'; // override flex for print-all
 
   let curriculum;
   try {
@@ -207,6 +205,7 @@ async function loadAllLessons() {
     return;
   }
 
+  _curriculum = curriculum;
   content.innerHTML = '';
   let totalProblems = 0;
 
@@ -224,6 +223,7 @@ async function loadAllLessons() {
 
       const section = document.createElement('div');
       section.className = 'lesson-section';
+      section.id = `lesson-${lesson.no}`;
 
       const hdr = document.createElement('div');
       hdr.className = 'lesson-section-header';
@@ -243,33 +243,26 @@ async function loadAllLessons() {
   }
 
   status.textContent = `${totalProblems} problem${totalProblems !== 1 ? 's' : ''}`;
+  document.getElementById('btn-download').disabled = false;
 }
 
-// Renders problem cards into container, returns problem count
 function renderLessonProblems(container, data) {
-  const cards = [];
+  let count = 0;
   for (const group of data) {
     for (const pattern of group.patterns) {
       for (const problem of pattern.problems) {
-        cards.push(buildCard(group, pattern, problem));
+        container.appendChild(buildCard(group, pattern, problem));
+        count++;
       }
     }
   }
-  const mid = Math.ceil(cards.length / 2);
-  const colL = document.createElement('div'); colL.className = 'col';
-  const colR = document.createElement('div'); colR.className = 'col';
-  cards.slice(0, mid).forEach(c => colL.appendChild(c));
-  cards.slice(mid).forEach(c => colR.appendChild(c));
-  container.appendChild(colL);
-  container.appendChild(colR);
-  return cards.length;
+  return count;
 }
 
 function buildCard(group, pattern, problem) {
   const card = document.createElement('div');
   card.className = 'problem-card';
 
-  // Breadcrumb header
   const header = document.createElement('div');
   header.className = 'problem-header';
   header.innerHTML =
@@ -312,6 +305,142 @@ function renderSinod(jsonStr, container) {
     container.innerHTML = `<span class="error-msg">[render error: ${esc(err.message)}]</span>`;
   }
 }
+
+// ── Download ──────────────────────────────────────────────────────────────────
+
+document.getElementById('btn-download').addEventListener('click', () => {
+  const title = document.title;
+  const body  = document.getElementById('content').outerHTML;
+  const hideSolution = document.body.classList.contains('hide-solution');
+
+  const styles = Array.from(document.styleSheets)
+    .filter(s => !s.href) // only inline <style> blocks
+    .map(s => Array.from(s.cssRules).map(r => r.cssText).join('\n'))
+    .join('\n');
+
+  const html = `<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>${esc(title)}</title>
+<link rel="stylesheet" href="https://classic-sinod-dev.knowreapi.com/sinod.css">
+<style>
+${styles}
+#controls { display: none !important; }
+#dl-controls {
+  position: fixed; top: 16px; right: 16px; z-index: 999;
+  width: 220px;
+  background: #fff; border: 1px solid #ddd; border-radius: 8px;
+  font-size: 12px; font-family: sans-serif;
+  box-shadow: 0 2px 12px rgba(0,0,0,.12);
+  overflow: hidden;
+}
+#dl-controls-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px;
+  background: #f5f6f8; border-bottom: 1px solid #e0e0e0;
+  font-weight: 700; font-size: 11px; letter-spacing: .04em; color: #555;
+}
+#dl-controls-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.dl-zoom-row { display: flex; align-items: center; gap: 6px; }
+.dl-zoom-row span { flex: 1; color: #666; }
+.dl-btn {
+  padding: 2px 8px; border: 1px solid #ccc; border-radius: 4px;
+  background: #fff; cursor: pointer; font-size: 13px; font-weight: 700; line-height: 1.4;
+}
+.dl-btn:hover { border-color: #4f8ef7; color: #4f8ef7; }
+.dl-section-title {
+  font-weight: 700; font-size: 11px; color: #555; letter-spacing: .04em;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.dl-section-title-btns { display: flex; gap: 4px; }
+.dl-section-title-btns button {
+  font-size: 10px; padding: 1px 6px; border: 1px solid #ccc;
+  border-radius: 3px; background: #fff; cursor: pointer; color: #555;
+}
+.dl-section-title-btns button:hover { border-color: #4f8ef7; color: #4f8ef7; }
+#dl-lesson-list {
+  max-height: 50vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 4px;
+}
+#dl-lesson-list label {
+  display: flex; align-items: flex-start; gap: 6px; cursor: pointer;
+  font-size: 11px; color: #333; line-height: 1.4;
+}
+#dl-lesson-list input[type=checkbox] { margin-top: 2px; flex-shrink: 0; }
+@media print { #dl-controls { display: none !important; } }
+</style>
+</head>
+<body${hideSolution ? ' class="hide-solution"' : ''}>
+<div id="dl-controls">
+  <div id="dl-controls-header">Controls</div>
+  <div id="dl-controls-body">
+    <div class="dl-zoom-row">
+      <span>Zoom</span>
+      <button class="dl-btn" id="dl-zoom-minus">−</button>
+      <span id="dl-zoom-val" style="min-width:36px;text-align:center;">60%</span>
+      <button class="dl-btn" id="dl-zoom-plus">+</button>
+    </div>
+    <div class="dl-section-title">
+      Lessons
+      <div class="dl-section-title-btns">
+        <button id="dl-select-all">All</button>
+        <button id="dl-deselect-all">None</button>
+      </div>
+    </div>
+    <div id="dl-lesson-list"></div>
+  </div>
+</div>
+${body}
+<script>
+(function() {
+  var zoomEl  = document.getElementById('dl-zoom-val');
+  var content = document.getElementById('content');
+  var zoom    = 60;
+  function applyZoom() {
+    zoomEl.textContent = zoom + '%';
+    content.style.zoom = zoom / 100;
+  }
+  document.getElementById('dl-zoom-minus').onclick = function() { zoom = Math.max(10, zoom - 5); applyZoom(); };
+  document.getElementById('dl-zoom-plus').onclick  = function() { zoom = Math.min(200, zoom + 5); applyZoom(); };
+  applyZoom();
+
+  var sections = Array.from(document.querySelectorAll('.lesson-section'));
+  var list = document.getElementById('dl-lesson-list');
+  var checkboxes = [];
+  sections.forEach(function(section) {
+    var chap = section.querySelector('.ls-chap').textContent;
+    var less = section.querySelector('.ls-less').textContent;
+    var lbl = document.createElement('label');
+    var cb  = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = true;
+    cb.addEventListener('change', function() { section.style.display = cb.checked ? '' : 'none'; });
+    lbl.appendChild(cb);
+    lbl.appendChild(document.createTextNode(' ' + chap + ' \u203a ' + less));
+    list.appendChild(lbl);
+    checkboxes.push(cb);
+  });
+  document.getElementById('dl-select-all').onclick = function() {
+    checkboxes.forEach(function(cb) { cb.checked = true; });
+    sections.forEach(function(s) { s.style.display = ''; });
+  };
+  document.getElementById('dl-deselect-all').onclick = function() {
+    checkboxes.forEach(function(cb) { cb.checked = false; });
+    sections.forEach(function(s) { s.style.display = 'none'; });
+  };
+})();
+<\/script>
+</body>
+</html>`;
+
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${title}.html`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
 
 function esc(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
