@@ -56,30 +56,37 @@ app.get('/api/lesson-problems/:lessonId', async (req, res) => {
   if (!lessonId) return res.status(400).json({ error: 'Missing lessonId' });
   try {
     const [rows] = await pool.query(
-      `SELECT
-        G.NO AS group_id, G.NAME AS group_name, G.SEQ AS group_seq,
-        P.NO AS pattern_id, P.NAME AS pattern_name, P.SEQ AS pattern_seq,
-        M.NO AS unit_id,
-        T.NO AS data_id,
-        pl.NO AS problem_id,
-        pl.SEQ AS run_seq,
-        pl.NAME AS concept,
-        pl.CONCEPT_SINOD AS concept_sinod,
-        pl.QUESTION_MAIN AS step_main_question,
-        pl.QUESTION AS question,
-        pl.SOLUTION AS solution,
-        pl.BRIDGE AS tip
-      FROM TBC G
-      INNER JOIN TBC P ON P.P_NO = G.NO AND P.LEV = 4
-      INNER JOIN TBC_RELATION R ON R.S_NO = P.NO AND R.TYPE = 2
-      INNER JOIN TBM M ON M.NO = R.M_NO
-      INNER JOIN TBM_DATA T ON T.M_NO = M.NO
-        AND (T.AF = 1 OR T.AF_S = 1) AND T.AF != 9 AND T.AF_S != 9
-      INNER JOIN TBQ pl ON pl.DATA = T.NO AND pl.LEVEL = 1 AND pl.AF = 1
-      WHERE G.P_NO = ? AND G.LEV = 3
-        AND G.NAME NOT LIKE '%보류%' AND G.NAME NOT LIKE '%삭제%'
-        AND P.NAME NOT LIKE '%보류%' AND P.NAME NOT LIKE '%삭제%'
-      ORDER BY G.SEQ, P.SEQ, T.NO, pl.SEQ`,
+      `SELECT group_id, group_name, group_seq, pattern_id, pattern_name, pattern_seq,
+              unit_id, data_id, problem_id, run_seq, concept, concept_sinod,
+              step_main_question, question, solution, tip
+       FROM (
+         SELECT
+           G.NO AS group_id, G.NAME AS group_name, G.SEQ AS group_seq,
+           P.NO AS pattern_id, P.NAME AS pattern_name, P.SEQ AS pattern_seq,
+           M.NO AS unit_id,
+           T.NO AS data_id,
+           pl.NO AS problem_id,
+           pl.SEQ AS run_seq,
+           pl.NAME AS concept,
+           pl.CONCEPT_SINOD AS concept_sinod,
+           pl.QUESTION_MAIN AS step_main_question,
+           pl.QUESTION AS question,
+           pl.SOLUTION AS solution,
+           pl.BRIDGE AS tip,
+           ROW_NUMBER() OVER (PARTITION BY M.NO ORDER BY G.SEQ, P.SEQ, T.NO, pl.SEQ) AS rn
+         FROM TBC G
+         INNER JOIN TBC P ON P.P_NO = G.NO AND P.LEV = 4
+         INNER JOIN TBC_RELATION R ON R.S_NO = P.NO AND R.TYPE = 2
+         INNER JOIN TBM M ON M.NO = R.M_NO
+         INNER JOIN TBM_DATA T ON T.M_NO = M.NO
+           AND (T.AF = 1 OR T.AF_S = 1) AND T.AF != 9 AND T.AF_S != 9
+         INNER JOIN TBQ pl ON pl.DATA = T.NO AND pl.LEVEL = 1 AND pl.AF = 1
+         WHERE G.P_NO = ? AND G.LEV = 3
+           AND G.NAME NOT LIKE '%보류%' AND G.NAME NOT LIKE '%삭제%'
+           AND P.NAME NOT LIKE '%보류%' AND P.NAME NOT LIKE '%삭제%'
+       ) ranked
+       WHERE rn = 1
+       ORDER BY group_seq, pattern_seq, data_id, run_seq`,
       [lessonId]
     );
 
@@ -92,9 +99,7 @@ app.get('/api/lesson-problems/:lessonId', async (req, res) => {
       if (!group.patterns.has(row.pattern_id)) {
         group.patterns.set(row.pattern_id, { seq: row.pattern_seq, name: row.pattern_name, problems: [] });
       }
-      const pattern = group.patterns.get(row.pattern_id);
-      if (pattern.problems.some(p => p.unitId === row.unit_id)) continue;
-      pattern.problems.push({
+      group.patterns.get(row.pattern_id).problems.push({
         unitId: row.unit_id,
         problemId: row.problem_id,
         runSeq: row.run_seq,
