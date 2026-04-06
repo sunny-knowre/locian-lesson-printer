@@ -30,13 +30,15 @@
     background: #4f8ef7; color: #fff; font-size: 12px; font-weight: 600;
   }
   #btn-print:hover { background: #3a7de8; }
-  #btn-download {
-    padding: 6px 18px; border-radius: 4px; border: 1px solid #ccc; cursor: pointer;
-    background: #fff; color: #333; font-size: 12px; font-weight: 600;
-  }
-  #btn-download:hover { border-color: #4f8ef7; color: #4f8ef7; }
-  #btn-download:disabled { opacity: .4; cursor: default; }
   #status { font-size: 12px; color: #888; }
+  .zoom-controls { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+  .zoom-btn {
+    width: 24px; height: 24px; border: 1px solid #ccc; border-radius: 4px;
+    background: #fff; cursor: pointer; font-size: 14px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; line-height: 1;
+  }
+  .zoom-btn:hover { border-color: #4f8ef7; color: #4f8ef7; }
+  #zoom-val { min-width: 40px; text-align: center; color: #555; }
 
   @page {
     size: A4 portrait;
@@ -129,6 +131,25 @@
   .lesson-section-header .ls-sep  { color: #bbb; font-weight: 400; }
   .lesson-section-header .ls-less { color: #444; font-weight: 500; }
 
+  /* ── Table of contents ── */
+  #toc {
+    width: 618px;
+    margin-bottom: 40px;
+    page-break-after: always;
+    break-after: page;
+  }
+  #toc h2 {
+    font-size: 16px; font-weight: 700;
+    margin-bottom: 16px; padding-bottom: 8px;
+    border-bottom: 2px solid #111;
+  }
+  .toc-chapter { margin-bottom: 10px; }
+  .toc-chapter-name { font-size: 12px; font-weight: 700; color: #111; margin-bottom: 4px; }
+  .toc-lessons { list-style: none; padding-left: 12px; }
+  .toc-lessons li { margin-bottom: 3px; }
+  .toc-lessons a { font-size: 11px; color: #4f8ef7; text-decoration: none; }
+  .toc-lessons a:hover { text-decoration: underline; }
+
   /* ── Solution visibility ── */
   body.hide-solution .problem-solution { display: none; }
 
@@ -142,10 +163,15 @@
 <div id="controls">
   <h1 id="page-title">Loading…</h1>
   <span id="status"></span>
-  <button id="btn-download" disabled>↓ Download HTML</button>
+  <div class="zoom-controls">
+    <button class="zoom-btn" id="zoom-minus">−</button>
+    <span id="zoom-val">100%</span>
+    <button class="zoom-btn" id="zoom-plus">+</button>
+  </div>
   <button id="btn-print" onclick="window.print()">⎙ Print</button>
 </div>
 
+<div id="toc" style="display:none"></div>
 <div id="content">
   <div class="loading-msg">Loading problems…</div>
 </div>
@@ -243,7 +269,7 @@ async function loadAllLessons() {
   }
 
   status.textContent = `${totalProblems} problem${totalProblems !== 1 ? 's' : ''}`;
-  document.getElementById('btn-download').disabled = false;
+  renderTOC(curriculum);
 }
 
 function renderLessonProblems(container, data) {
@@ -306,141 +332,35 @@ function renderSinod(jsonStr, container) {
   }
 }
 
-// ── Download ──────────────────────────────────────────────────────────────────
+// ── Zoom ──────────────────────────────────────────────────────────────────────
 
-document.getElementById('btn-download').addEventListener('click', () => {
-  const title = document.title;
-  const body  = document.getElementById('content').outerHTML;
-  const hideSolution = document.body.classList.contains('hide-solution');
+let _zoom = 100;
+function applyZoom() {
+  document.getElementById('zoom-val').textContent = _zoom + '%';
+  document.getElementById('content').style.zoom = _zoom / 100;
+}
+document.getElementById('zoom-minus').addEventListener('click', () => { _zoom = Math.max(10, _zoom - 5); applyZoom(); });
+document.getElementById('zoom-plus').addEventListener('click',  () => { _zoom = Math.min(200, _zoom + 5); applyZoom(); });
 
-  const styles = Array.from(document.styleSheets)
-    .filter(s => !s.href) // only inline <style> blocks
-    .map(s => Array.from(s.cssRules).map(r => r.cssText).join('\n'))
-    .join('\n');
+// ── TOC ───────────────────────────────────────────────────────────────────────
 
-  const html = `<!DOCTYPE html>
-<html lang="ko">
-<head>
-<meta charset="UTF-8">
-<title>${esc(title)}</title>
-<link rel="stylesheet" href="https://classic-sinod-dev.knowreapi.com/sinod.css">
-<style>
-${styles}
-#controls { display: none !important; }
-#dl-controls {
-  position: fixed; top: 16px; right: 16px; z-index: 999;
-  width: 220px;
-  background: #fff; border: 1px solid #ddd; border-radius: 8px;
-  font-size: 12px; font-family: sans-serif;
-  box-shadow: 0 2px 12px rgba(0,0,0,.12);
-  overflow: hidden;
-}
-#dl-controls-header {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 8px 12px;
-  background: #f5f6f8; border-bottom: 1px solid #e0e0e0;
-  font-weight: 700; font-size: 11px; letter-spacing: .04em; color: #555;
-}
-#dl-controls-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
-.dl-zoom-row { display: flex; align-items: center; gap: 6px; }
-.dl-zoom-row span { flex: 1; color: #666; }
-.dl-btn {
-  padding: 2px 8px; border: 1px solid #ccc; border-radius: 4px;
-  background: #fff; cursor: pointer; font-size: 13px; font-weight: 700; line-height: 1.4;
-}
-.dl-btn:hover { border-color: #4f8ef7; color: #4f8ef7; }
-.dl-section-title {
-  font-weight: 700; font-size: 11px; color: #555; letter-spacing: .04em;
-  display: flex; align-items: center; justify-content: space-between;
-}
-.dl-section-title-btns { display: flex; gap: 4px; }
-.dl-section-title-btns button {
-  font-size: 10px; padding: 1px 6px; border: 1px solid #ccc;
-  border-radius: 3px; background: #fff; cursor: pointer; color: #555;
-}
-.dl-section-title-btns button:hover { border-color: #4f8ef7; color: #4f8ef7; }
-#dl-lesson-list {
-  max-height: 50vh; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 4px;
-}
-#dl-lesson-list label {
-  display: flex; align-items: flex-start; gap: 6px; cursor: pointer;
-  font-size: 11px; color: #333; line-height: 1.4;
-}
-#dl-lesson-list input[type=checkbox] { margin-top: 2px; flex-shrink: 0; }
-@media print { #dl-controls { display: none !important; } }
-</style>
-</head>
-<body${hideSolution ? ' class="hide-solution"' : ''}>
-<div id="dl-controls">
-  <div id="dl-controls-header">Controls</div>
-  <div id="dl-controls-body">
-    <div class="dl-zoom-row">
-      <span>Zoom</span>
-      <button class="dl-btn" id="dl-zoom-minus">−</button>
-      <span id="dl-zoom-val" style="min-width:36px;text-align:center;">60%</span>
-      <button class="dl-btn" id="dl-zoom-plus">+</button>
-    </div>
-    <div class="dl-section-title">
-      Lessons
-      <div class="dl-section-title-btns">
-        <button id="dl-select-all">All</button>
-        <button id="dl-deselect-all">None</button>
-      </div>
-    </div>
-    <div id="dl-lesson-list"></div>
-  </div>
-</div>
-${body}
-<script>
-(function() {
-  var zoomEl  = document.getElementById('dl-zoom-val');
-  var content = document.getElementById('content');
-  var zoom    = 60;
-  function applyZoom() {
-    zoomEl.textContent = zoom + '%';
-    content.style.zoom = zoom / 100;
+function renderTOC(curriculum) {
+  const toc = document.getElementById('toc');
+  let html = '<h2>Table of Contents</h2>';
+  for (const chapter of curriculum) {
+    const lessons = chapter.lessons.filter(l => document.getElementById(`lesson-${l.no}`));
+    if (!lessons.length) continue;
+    html += `<div class="toc-chapter">`;
+    html += `<div class="toc-chapter-name">${chapter.seq}. ${esc(chapter.name)}</div>`;
+    html += `<ul class="toc-lessons">`;
+    for (const lesson of lessons) {
+      html += `<li><a href="#lesson-${lesson.no}">${lesson.seq}. ${esc(lesson.name)}</a></li>`;
+    }
+    html += `</ul></div>`;
   }
-  document.getElementById('dl-zoom-minus').onclick = function() { zoom = Math.max(10, zoom - 5); applyZoom(); };
-  document.getElementById('dl-zoom-plus').onclick  = function() { zoom = Math.min(200, zoom + 5); applyZoom(); };
-  applyZoom();
-
-  var sections = Array.from(document.querySelectorAll('.lesson-section'));
-  var list = document.getElementById('dl-lesson-list');
-  var checkboxes = [];
-  sections.forEach(function(section) {
-    var chap = section.querySelector('.ls-chap').textContent;
-    var less = section.querySelector('.ls-less').textContent;
-    var lbl = document.createElement('label');
-    var cb  = document.createElement('input');
-    cb.type = 'checkbox'; cb.checked = true;
-    cb.addEventListener('change', function() { section.style.display = cb.checked ? '' : 'none'; });
-    lbl.appendChild(cb);
-    lbl.appendChild(document.createTextNode(' ' + chap + ' \u203a ' + less));
-    list.appendChild(lbl);
-    checkboxes.push(cb);
-  });
-  document.getElementById('dl-select-all').onclick = function() {
-    checkboxes.forEach(function(cb) { cb.checked = true; });
-    sections.forEach(function(s) { s.style.display = ''; });
-  };
-  document.getElementById('dl-deselect-all').onclick = function() {
-    checkboxes.forEach(function(cb) { cb.checked = false; });
-    sections.forEach(function(s) { s.style.display = 'none'; });
-  };
-})();
-<\/script>
-</body>
-</html>`;
-
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${title}.html`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-});
-
+  toc.innerHTML = html;
+  toc.style.display = '';
+}
 
 function esc(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
