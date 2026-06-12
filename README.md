@@ -48,3 +48,4 @@ Open `http://localhost:3334` in your browser.
 5. Click **⎙ Print** and save as PDF (use landscape orientation if needed)
 
 > The print page loads lessons one by one from the DB, so larger curricula take a moment. Do not print before the TOC appears — content will be incomplete.
+> used 70% zoom last time
