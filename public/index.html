@@ -147,6 +147,16 @@
   }
   body.hide-solution .problem-solution { display: none; }
 
+  /* ── Side by side (default, same as print ?layout=table): unit ID | question | solution ── */
+  #preview-content.side-by-side { width: auto; }
+  .ptable { border-collapse: collapse; background: var(--surface); }
+  .ptable td { border: 1px solid #111; padding: 10px; vertical-align: top; }
+  .ptable td.pt-id { font-family: var(--font-mono); font-size: 13px; vertical-align: middle; white-space: nowrap; }
+  /* collapsed borders count half per side: 617px cell = 596px sinod + 20px padding + 1px border */
+  .ptable td.pt-sinod { width: 617px; min-width: 617px; max-width: 617px; }
+  .ptable td.pt-solution .sinod-container { line-height: 25px; }
+  body.hide-solution .pt-solution { display: none; }
+
   /* Sinod container: matches locian-client container-for-sinod */
   .sinod-container {
     display: block;
@@ -301,7 +311,10 @@ async function selectLesson(ls, rowEl) {
   }
 }
 
+let previewData = null;
+
 function renderPreview(data) {
+  previewData = data;
   if (!data.length) {
     mainBody.innerHTML = '<div class="empty-state"><div class="icon">📄</div><div>No problems found for this lesson.</div></div>';
     return;
@@ -311,15 +324,42 @@ function renderPreview(data) {
   const wrap = document.createElement('div');
   wrap.id = 'preview-content';
 
+  const stacked = document.getElementById('chk-stacked').checked;
+  let container = wrap;
+  if (!stacked) {
+    wrap.className = 'side-by-side';
+    container = document.createElement('table');
+    container.className = 'ptable';
+    wrap.appendChild(container);
+  }
+
   for (const group of data) {
     for (const pattern of group.patterns) {
       for (const problem of pattern.problems) {
-        wrap.appendChild(buildCard(group, pattern, problem));
+        container.appendChild(stacked ? buildCard(group, pattern, problem) : buildRow(problem));
       }
     }
   }
 
   mainBody.appendChild(wrap);
+}
+
+function buildRow(problem) {
+  const tr = document.createElement('tr');
+  const id = document.createElement('td');
+  id.className = 'pt-id';
+  id.textContent = problem.unitId;
+  tr.appendChild(id);
+  for (const [cls, json] of [['pt-question', problem.question], ['pt-solution', problem.solution]]) {
+    const td = document.createElement('td');
+    td.className = `pt-sinod ${cls}`;
+    const c = document.createElement('div');
+    c.className = 'sinod-container container-for-sinod';
+    td.appendChild(c);
+    tr.appendChild(td);
+    if (json) renderSinod(json, c);
+  }
+  return tr;
 }
 
 function buildCard(group, pattern, problem) {
@@ -403,6 +443,10 @@ async function apiFetch(url) {
 
 document.getElementById('chk-solution').addEventListener('change', e => {
   document.body.classList.toggle('hide-solution', !e.target.checked);
+});
+
+document.getElementById('chk-stacked').addEventListener('change', () => {
+  if (previewData) renderPreview(previewData);
 });
 
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
