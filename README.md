@@ -1,10 +1,10 @@
 # Locian Lesson Printer
 
-Internal tool to browse course curricula and print lesson problem sets.
+커리큘럼을 탐색하고 레슨 문제 세트를 인쇄하는 내부 도구입니다.
 
-## Setup
+## 설치
 
-1. Copy `.env.example` to `.env` and fill in your DB credentials:
+1. `.env.example`을 `.env`로 복사한 뒤 DB 접속 정보를 입력합니다:
    ```
    DB_HOST=localhost
    DB_PORT=3306
@@ -14,38 +14,56 @@ Internal tool to browse course curricula and print lesson problem sets.
    PORT=3334
    ```
 
-2. Install dependencies and start:
+2. 의존성을 설치하고 실행합니다:
    ```bash
    npm install
-   npm start        # port 3334
-   # or
-   npm run dev      # with auto-reload
+   npm start        # 포트 3334
+   # 또는
+   npm run dev      # 자동 리로드
    ```
 
-## Usage
+## 사용법
 
-Open `http://localhost:3334` in your browser.
+브라우저에서 `http://localhost:3334`를 엽니다.
 
-### Browsing a curriculum
+화면 캡처가 포함된 자세한 안내는 [사용 가이드](docs/user-guide.md)를 참고하세요.
 
-1. Enter a **T_NO** (curriculum ID) in the top bar and click **load** (or press Enter)
-2. The left panel populates with chapters and lessons
-3. Click any lesson to preview its problems in the main panel
-4. Toggle **Show solution** to include/hide answer blocks
+### 커리큘럼 탐색
 
-### Printing a single lesson
+1. 상단 바에 **curriculumId**(커리큘럼 ID)를 입력하고 **load**를 클릭합니다 (또는 Enter)
+2. 왼쪽 패널에 챕터와 레슨이 표시됩니다
+3. 레슨을 클릭하면 메인 패널에서 문제를 미리 볼 수 있습니다
+4. **Show solution**을 켜고 끄면 풀이 블록이 표시되거나 숨겨집니다
 
-1. Select a lesson in the tree
-2. Click **⎙ Print** in the main header
-3. A print page opens — adjust zoom if needed, then click **⎙ Print** and save as PDF
+### 레슨 하나 인쇄
 
-### Printing all lessons (full curriculum)
+1. 트리에서 레슨을 선택합니다
+2. 메인 헤더의 **⎙ Print**를 클릭합니다
+3. 인쇄 페이지가 열리면 필요에 따라 확대/축소를 조정한 뒤 **⎙ Print**를 클릭해 PDF로 저장합니다
 
-1. After loading a curriculum, click **⎙ Print All** in the top bar
-2. A print page opens and begins loading all lessons sequentially
-3. **Wait for all pages to finish loading** — the Table of Contents appears at the top only once every lesson has been fetched and rendered
-4. Adjust zoom using the **−** / **+** buttons until the layout looks right
-5. Click **⎙ Print** and save as PDF (use landscape orientation if needed)
+### 전체 레슨 인쇄 (커리큘럼 전체)
 
-> The print page loads lessons one by one from the DB, so larger curricula take a moment. Do not print before the TOC appears — content will be incomplete.
-> used 70% zoom last time
+1. 커리큘럼을 불러온 뒤 상단 바의 **⎙ Print All**을 클릭합니다
+2. 인쇄 페이지가 열리고 모든 레슨을 순서대로 불러오기 시작합니다
+3. **진행 막대가 끝날 때까지 기다립니다** — 모든 레슨을 가져온 뒤에 목차와 문항이 한꺼번에 나타납니다
+4. **−** / **+** 버튼으로 레이아웃이 맞을 때까지 확대/축소를 조정합니다
+5. **⎙ Print**를 클릭해 PDF로 저장합니다 (필요하면 가로 방향 사용)
+
+> 인쇄 페이지는 DB에서 레슨을 하나씩 불러오므로 큰 커리큘럼은 시간이 걸립니다. 다 불러올 때까지 **⎙ Print** 버튼은 꺼져 있습니다.
+> 지난번에는 70% 확대/축소를 사용함
+
+## 콘텐츠 너비 규칙 (596px 고정)
+
+문항·풀이(sinod) 콘텐츠는 모든 화면에서 **정확히 596px** 너비로 렌더링됩니다. 1px만 달라도 줄바꿈이 바뀌므로, 미리보기와 인쇄 결과의 줄바꿈이 locian-client와 같도록 이 너비를 지킵니다.
+
+| 화면 | 바깥 너비 | 콘텐츠 너비 |
+|---|---|---|
+| 미리보기 · Side by side (기본) | 셀 617px | 596px |
+| 미리보기 · Stacked | 카드 618px | 596px |
+| 인쇄 · Side by side (기본) | 셀 617px | 596px |
+| 인쇄 · Stacked | 카드 618px | 596px |
+
+- **Stacked 카드**: 596px + 좌우 padding 20px + 좌우 border 2px = 618px
+- **Side by side 셀**: 테이블 border가 이웃 셀과 겹쳐(`border-collapse`) 셀마다 border를 절반씩만 차지하므로 596px + padding 20px + border 1px = 617px
+- 인쇄 확대/축소는 렌더링된 결과를 통째로 줄이기만 하므로 596px 레이아웃과 줄바꿈은 그대로입니다.
+
