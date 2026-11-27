@@ -37,7 +37,7 @@
   }
   #topbar h1 { font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: .06em; color: var(--accent); }
   #topbar input[type="number"] {
-    width: 80px; background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    width: 140px; background: var(--surface2); border: 1px solid var(--border); color: var(--text);
     font-family: var(--font-mono); font-size: 12px; padding: 4px 8px; border-radius: 4px; outline: none;
   }
   #topbar input[type="number"]:focus { border-color: var(--accent); }
@@ -190,7 +190,7 @@
 
   <div id="topbar">
     <h1>LESSON PRINTER</h1>
-    <input id="curr-input" type="number" placeholder="T_NO" min="1">
+    <input id="curr-input" type="number" placeholder="curriculumId" min="1">
     <button id="btn-load">load</button>
     <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
       <input type="checkbox" id="chk-solution" checked> Show solution
@@ -203,7 +203,7 @@
 
   <div id="tree-panel">
     <div id="tree-body">
-      <div class="empty-state"><div class="icon">⌘</div><div>Enter a T_NO and load</div></div>
+      <div class="empty-state"><div class="icon">⌘</div><div>Enter a curriculumId and load</div></div>
     </div>
   </div>
 
