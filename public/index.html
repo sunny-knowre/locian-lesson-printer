@@ -195,6 +195,9 @@
     <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
       <input type="checkbox" id="chk-solution" checked> Show solution
     </label>
+    <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+      <input type="checkbox" id="chk-stacked"> Stacked
+    </label>
     <button id="btn-print-all" disabled>⎙ Print All</button>
   </div>
 
@@ -370,15 +373,20 @@ function solutionParam() {
   return document.getElementById('chk-solution').checked ? '1' : '0';
 }
 
+// Default: table layout (unit ID | question | solution), ~1311px wide; 55% fits A4 portrait (~733px printable)
+function layoutParam() {
+  return document.getElementById('chk-stacked').checked ? '' : '&layout=table&zoom=55';
+}
+
 btnPrint.addEventListener('click', () => {
   if (!currentLesson) return;
-  window.open(`/print.html?lessonId=${currentLesson.no}&lessonName=${encodeURIComponent(currentLesson.name)}&solution=${solutionParam()}`, '_blank');
+  window.open(`/print.html?lessonId=${currentLesson.no}&lessonName=${encodeURIComponent(currentLesson.name)}&solution=${solutionParam()}${layoutParam()}`, '_blank');
 });
 
 document.getElementById('btn-print-all').addEventListener('click', () => {
   const t_no = document.getElementById('curr-input').value;
   if (!t_no) return;
-  window.open(`/print.html?t_no=${t_no}&solution=${solutionParam()}`, '_blank');
+  window.open(`/print.html?t_no=${t_no}&solution=${solutionParam()}${layoutParam()}`, '_blank');
 });
 
 const initTno = new URLSearchParams(location.search).get('t_no');
