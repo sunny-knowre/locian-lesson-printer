@@ -54,6 +54,10 @@ app.get('/api/curriculum', async (req, res) => {
 app.get('/api/lesson-problems/:lessonId', async (req, res) => {
   const lessonId = Number(req.params.lessonId);
   if (!lessonId) return res.status(400).json({ error: 'Missing lessonId' });
+  // semester=1: only data served in semester curricula (AF_S = 1)
+  const dataFilter = req.query.semester === '1'
+    ? 'T.AF_S = 1 AND T.AF != 9'
+    : '(T.AF = 1 OR T.AF_S = 1) AND T.AF != 9 AND T.AF_S != 9';
   try {
     const [rows] = await pool.query(
       `SELECT group_id, group_name, group_seq, pattern_id, pattern_name, pattern_seq,
@@ -79,7 +83,7 @@ app.get('/api/lesson-problems/:lessonId', async (req, res) => {
          INNER JOIN TBC_RELATION R ON R.S_NO = P.NO AND R.TYPE = 2
          INNER JOIN TBM M ON M.NO = R.M_NO
          INNER JOIN TBM_DATA T ON T.M_NO = M.NO
-           AND (T.AF = 1 OR T.AF_S = 1) AND T.AF != 9 AND T.AF_S != 9
+           AND ${dataFilter}
          INNER JOIN TBQ pl ON pl.DATA = T.NO AND pl.LEVEL = 1 AND pl.AF = 1
          WHERE G.P_NO = ? AND G.LEV = 3
            AND G.NAME NOT LIKE '%보류%' AND G.NAME NOT LIKE '%삭제%'
@@ -101,6 +105,7 @@ app.get('/api/lesson-problems/:lessonId', async (req, res) => {
       }
       group.patterns.get(row.pattern_id).problems.push({
         unitId: row.unit_id,
+        dataId: row.data_id,
         problemId: row.problem_id,
         runSeq: row.run_seq,
         concept: row.concept,
