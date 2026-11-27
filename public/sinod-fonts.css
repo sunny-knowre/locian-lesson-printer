@@ -1,0 +1,22 @@
+/* Korean web font for sinod content — copied from locian-client public/sinod.css.
+   The CDN sinod.css only loads Symbola/KaTeX; without this, Korean text falls back
+   to a system font with different widths and line wraps differ from locian-client. */
+@font-face {
+    font-family: 'Nanum Barun Gothic';
+	src: url(https://hangeul.pstatic.net/hangeul_static/webfont/NanumBarunGothic/NanumBarunGothicWeb.ttf) format("truetype");
+}
+@font-face {
+    font-family: 'Nanum Barun Gothic Symbols';
+	src: url(https://hangeul.pstatic.net/hangeul_static/webfont/NanumBarunGothic/NanumBarunGothicWeb.ttf) format("truetype");
+	font-style: normal;
+	font-weight: normal;
+	unicode-range:
+		U+2190-2199,  /* ← → ↑ ↓ ↔ ↕ ↖ ↗ ↘ ↙ */
+		U+2018-2019,  /* ‘ ’ */
+		U+201C-201D,  /* " " */
+		U+0025,  /* % */
+		U+0026,  /* & */
+		U+0022,  /* " */
+		U+0027,  /* ' */
+		U+002C;  /* , */
+}
