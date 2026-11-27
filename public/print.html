@@ -150,6 +150,18 @@
   .toc-lessons a { font-size: 11px; color: #4f8ef7; text-decoration: none; }
   .toc-lessons a:hover { text-decoration: underline; }
 
+  /* ── Table layout (?layout=table): unit ID | question | solution ── */
+  body.layout-table #content,
+  body.layout-table .lesson-cols { width: auto; }
+  body.layout-table .lesson-section { page-break-after: auto; break-after: auto; }
+  .ptable { border-collapse: collapse; }
+  .ptable tr { page-break-inside: avoid; break-inside: avoid; }
+  .ptable td { border: 1px solid #111; padding: 10px; vertical-align: top; }
+  .ptable td.pt-id { font-family: monospace; font-size: 13px; vertical-align: middle; white-space: nowrap; }
+  /* 618px cell = 596px sinod + 20px padding + 2px border */
+  .ptable td.pt-sinod { width: 618px; min-width: 618px; max-width: 618px; }
+  .ptable td.pt-solution .sinod-container { line-height: 25px; }
+
   /* ── Solution visibility ── */
   body.hide-solution .problem-solution { display: none; }
 
@@ -181,7 +193,16 @@ const params   = new URLSearchParams(location.search);
 const lessonId = params.get('lessonId');
 const tNo      = params.get('t_no');
 
+const isTable  = params.get('layout') === 'table';
+const apiQuery = params.get('semester') === '1' ? '?semester=1' : '';
+
 if (params.get('solution') === '0') document.body.classList.add('hide-solution');
+if (isTable) {
+  document.body.classList.add('layout-table');
+  const st = document.createElement('style');
+  st.textContent = '@page { size: A4 portrait; margin: 8mm; }';
+  document.head.appendChild(st);
+}
 
 // Stored for TOC generation
 let _curriculum = null;
@@ -204,7 +225,7 @@ async function loadSingleLesson() {
   const status  = document.getElementById('status');
   let data;
   try {
-    const res = await fetch(`/api/lesson-problems/${lessonId}`);
+    const res = await fetch(`/api/lesson-problems/${lessonId}${apiQuery}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     data = await res.json();
   } catch (err) {
@@ -239,7 +260,7 @@ async function loadAllLessons() {
     for (const lesson of chapter.lessons) {
       let data;
       try {
-        const res = await fetch(`/api/lesson-problems/${lesson.no}`);
+        const res = await fetch(`/api/lesson-problems/${lesson.no}${apiQuery}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         data = await res.json();
       } catch (err) {
@@ -274,10 +295,16 @@ async function loadAllLessons() {
 
 function renderLessonProblems(container, data) {
   let count = 0;
+  if (isTable) {
+    const table = document.createElement('table');
+    table.className = 'ptable';
+    container.appendChild(table);
+    container = table;
+  }
   for (const group of data) {
     for (const pattern of group.patterns) {
       for (const problem of pattern.problems) {
-        container.appendChild(buildCard(group, pattern, problem));
+        container.appendChild(isTable ? buildRow(problem) : buildCard(group, pattern, problem));
         count++;
       }
     }
@@ -322,6 +349,24 @@ function buildCard(group, pattern, problem) {
   return card;
 }
 
+function buildRow(problem) {
+  const tr = document.createElement('tr');
+  const id = document.createElement('td');
+  id.className = 'pt-id';
+  id.textContent = problem.unitId;
+  tr.appendChild(id);
+  for (const [cls, json] of [['pt-question', problem.question], ['pt-solution', problem.solution]]) {
+    const td = document.createElement('td');
+    td.className = `pt-sinod ${cls}`;
+    const c = document.createElement('div');
+    c.className = 'sinod-container container-for-sinod';
+    td.appendChild(c);
+    tr.appendChild(td);
+    if (json) renderSinod(json, c);
+  }
+  return tr;
+}
+
 function renderSinod(jsonStr, container) {
   try {
     const obj = JSON.parse(jsonStr);
@@ -334,7 +379,8 @@ function renderSinod(jsonStr, container) {
 
 // ── Zoom ──────────────────────────────────────────────────────────────────────
 
-let _zoom = 100;
+let _zoom = Number(params.get('zoom')) || 100;
+if (_zoom !== 100) applyZoom();
 function applyZoom() {
   document.getElementById('zoom-val').textContent = _zoom + '%';
   document.getElementById('content').style.zoom = _zoom / 100;
